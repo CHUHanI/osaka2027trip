@@ -171,9 +171,10 @@
                 <div class="flex items-center gap-3">
                     <div id="weather-svg-box" class="flex-shrink-0"></div>
                     <div class="flex-1 min-w-0">
-                        <div class="flex items-baseline gap-2">
+                        <div class="flex items-baseline gap-2 flex-wrap">
                             <span id="weather-temp" class="text-base font-black text-[#D97757]">14° / 5°C</span>
                             <span class="text-[10px] font-bold text-[#6B9AC4]">☔ <span id="weather-rain">20%</span></span>
+                            <span id="weather-source-badge" class="text-[9px] font-black px-1.5 py-0.5 rounded-full bg-[#F9F5EB] border border-[#5C4938]/30 text-[#8C7A6B]">載入中</span>
                         </div>
                         <div id="weather-desc" class="text-[11px] font-bold text-[#5C4938]">晴時多雲</div>
                     </div>
@@ -1097,191 +1098,190 @@
         };
 
         // ==================== 日本氣象廳 (JMA) 地點資料與穿搭邏輯 ====================
+        const TRIP_YEAR = 2027;
         const BASE_JMA_WEATHER_PROFILES = {
             kyoto: {
-                name: '京都市區 (京都府南部)',
+                name: '京都市區',
+                lat: 35.0116, lon: 135.7681,
                 jmaUrl: 'https://www.jma.go.jp/bosai/forecast/#area_type=offices&area_code=260000',
                 high: 14, low: 5, rain: '20%', desc: '晴時多雲・微涼乾爽', icon: 'partly-cloudy', isCustom: false
             },
-            arashiyama: {
-                name: '京都嵐山 (山區風較大)',
+            uji: {
+                name: '宇治',
+                lat: 34.8843, lon: 135.7997,
                 jmaUrl: 'https://www.jma.go.jp/bosai/forecast/#area_type=offices&area_code=260000',
-                high: 13, low: 4, rain: '20%', desc: '晴朗微風・溪谷偏涼', icon: 'sunny', isCustom: false
+                high: 14, low: 4, rain: '20%', desc: '晴時多雲・宇治川微風偏涼', icon: 'partly-cloudy', isCustom: false
             },
             osaka: {
-                name: '大阪市區 (大阪府)',
+                name: '大阪市區',
+                lat: 34.6937, lon: 135.5023,
                 jmaUrl: 'https://www.jma.go.jp/bosai/forecast/#area_type=offices&area_code=270000',
                 high: 16, low: 7, rain: '10%', desc: '晴朗舒適・適合戶外', icon: 'sunny', isCustom: false
             },
-            nara: {
-                name: '奈良公園 (奈良縣北部)',
-                jmaUrl: 'https://www.jma.go.jp/bosai/forecast/#area_type=offices&area_code=290000',
-                high: 14, low: 5, rain: '30%', desc: '多雲時晴・草地微風', icon: 'cloudy', isCustom: false
-            },
-            kobe: {
-                name: '神戶港區 (兵庫縣南部)',
-                jmaUrl: 'https://www.jma.go.jp/bosai/forecast/#area_type=offices&area_code=280000',
-                high: 15, low: 7, rain: '20%', desc: '晴時多雲・海風較涼', icon: 'partly-cloudy', isCustom: false
-            },
-            kix: {
-                name: '關西國際機場 (泉州沿海)',
+            namba: {
+                name: '大阪難波',
+                lat: 34.6662, lon: 135.5013,
                 jmaUrl: 'https://www.jma.go.jp/bosai/forecast/#area_type=offices&area_code=270000',
-                high: 15, low: 8, rain: '10%', desc: '晴朗順風・適合起降', icon: 'sunny', isCustom: false
+                high: 16, low: 7, rain: '10%', desc: '晴朗舒適・市區逛街宜人', icon: 'sunny', isCustom: false
             }
         };
 
-        function getAllWeatherProfiles() {
-            const custom = (tripData && tripData.customWeather) ? tripData.customWeather : {};
-            return { ...BASE_JMA_WEATHER_PROFILES, ...custom };
+        const liveWeatherCache = {};
+
+        function mapWmoCodeToWeather(code) {
+            if (code === 0) return { icon: 'sunny', desc: '晴朗無雲' };
+            if (code === 1 || code === 2) return { icon: 'partly-cloudy', desc: '晴時多雲' };
+            if (code === 3 || code === 45 || code === 48) return { icon: 'cloudy', desc: '多雲陰天' };
+            if (code >= 51 && code <= 67) return { icon: 'rain', desc: '有雨' };
+            if (code >= 80 && code <= 99) return { icon: 'rain', desc: '陣雨' };
+            return { icon: 'partly-cloudy', desc: '晴時多雲' };
         }
 
-        function generateOutfitAdvice(profile) {
-            const high = Number(profile.high);
-            const low = Number(profile.low);
-            let advice = '';
-
-            if (low <= 5) {
-                advice = `最低溫僅 ${low}°C、日夜溫差近 10 度！建議採用「洋蔥式穿法」：發熱衣或薄長袖＋針織毛衣，外搭防風大衣或輕羽絨，早晚出門可加條圍巾保暖。`;
-            } else if (high >= 16 && low >= 7) {
-                advice = `白天最高溫達 ${high}°C 相當舒適！建議長袖上衣或薄針織衫，搭配牛仔外套、風衣或西裝外套，中午走路熱時方便穿脫。`;
-            } else {
-                advice = `氣溫約 ${low}°C～${high}°C 偏微涼，建議薄長袖＋大學T或針織衫，外罩防風夾克，並穿著好走的緩震運動鞋。`;
-            }
-
-            if (profile.icon === 'rain' || parseInt(profile.rain, 10) >= 40) {
-                advice += ' ☔ 降雨機率較高，建議攜帶折疊傘並穿防潑水鞋子。';
-            }
-            return advice;
+        function formatTripIsoDate(mmdd) {
+            const parts = (mmdd || '').split('/');
+            if (parts.length !== 2) return '';
+            const m = String(parts[0]).padStart(2, '0');
+            const d = String(parts[1]).padStart(2, '0');
+            return `${TRIP_YEAR}-${m}-${d}`;
         }
 
-        function getWeatherSvg(iconType) {
-            if (iconType === 'sunny') {
-                return `<svg viewBox="0 0 64 64" class="w-10 h-10" fill="none">
-                    <circle cx="32" cy="32" r="14" fill="#F6C85F" stroke="#5C4938" stroke-width="3"/>
-                    <path d="M32 8V13M32 51V56M8 32H13M51 32H56M15 15L19 19M45 45L49 49M49 15L45 19M19 45L15 49" stroke="#D97757" stroke-width="3" stroke-linecap="round"/>
-                </svg>`;
+        async function fetchLiveWeatherForDay(locKey, mmdd) {
+            const profile = getAllWeatherProfiles()[locKey];
+            if (!profile || profile.lat === undefined || profile.lon === undefined) return null;
+
+            const targetDate = formatTripIsoDate(mmdd);
+            if (!targetDate) return null;
+            const cacheKey = `${locKey}_${targetDate}`;
+            if (liveWeatherCache[cacheKey]) return liveWeatherCache[cacheKey];
+
+            try {
+                const url = `https://api.open-meteo.com/v1/jma?latitude=${profile.lat}&longitude=${profile.lon}&daily=weather_code,temperature_2m_max,temperature_2m_min,precipitation_probability_max&timezone=Asia%2FTokyo&start_date=${targetDate}&end_date=${targetDate}`;
+                const res = await fetch(url);
+                if (!res.ok) return null;
+                const data = await res.json();
+                const daily = data.daily;
+                if (!daily || !daily.time || daily.time.length === 0) return null;
+
+                const mapped = mapWmoCodeToWeather(daily.weather_code[0]);
+                const result = {
+                    high: Math.round(daily.temperature_2m_max[0]),
+                    low: Math.round(daily.temperature_2m_min[0]),
+                    rain: `${daily.precipitation_probability_max?.[0] ?? 0}%`,
+                    icon: mapped.icon,
+                    desc: `${mapped.desc} (JMA 即時預報)`,
+                    isLive: true
+                };
+                liveWeatherCache[cacheKey] = result;
+                return result;
+            } catch (err) {
+                return null;
             }
-            if (iconType === 'cloudy') {
-                return `<svg viewBox="0 0 64 64" class="w-10 h-10" fill="none">
-                    <path d="M18 44H46C51.5 44 55 40 55 35C55 30.5 51.5 26.8 47 26.2C45.5 19.5 39.5 15 32.5 15C24.5 15 18 21.2 17.5 29C13.2 29.8 10 33.5 10 38C10 41.5 13.5 44 18 44Z" fill="#E6EEF5" stroke="#5C4938" stroke-width="3" stroke-linejoin="round"/>
-                </svg>`;
-            }
-            if (iconType === 'rain') {
-                return `<svg viewBox="0 0 64 64" class="w-10 h-10" fill="none">
-                    <path d="M18 38H46C51.5 38 55 34 55 29C55 24.5 51.5 20.8 47 20.2C45.5 13.5 39.5 9 32.5 9C24.5 9 18 15.2 17.5 23C13.2 23.8 10 27.5 10 32C10 35.5 13.5 38 18 38Z" fill="#DCE7F2" stroke="#5C4938" stroke-width="3" stroke-linejoin="round"/>
-                    <path d="M22 44L19 53M32 44L29 53M42 44L39 53" stroke="#6B9AC4" stroke-width="3" stroke-linecap="round"/>
-                </svg>`;
-            }
-            // partly-cloudy
-            return `<svg viewBox="0 0 64 64" class="w-10 h-10" fill="none">
-                <circle cx="24" cy="24" r="10" fill="#F6C85F" stroke="#5C4938" stroke-width="2.5"/>
-                <path d="M24 8V11M10 24H13M14 14L16 16M34 14L32 16" stroke="#D97757" stroke-width="2.5" stroke-linecap="round"/>
-                <path d="M22 48H48C52.5 48 56 44.5 56 40C56 36 53 32.8 49 32.2C47.8 26.5 42.5 22.5 36.5 22.5C29.8 22.5 24.2 27.8 23.8 34.5C20 35.2 17 38.5 17 42.5C17 45.8 19.2 48 22 48Z" fill="#FFFDF9" stroke="#5C4938" stroke-width="3" stroke-linejoin="round"/>
-            </svg>`;
         }
 
-        // ==================== 實用日文對話庫 (含中文、日文、羅馬拼音、中文空耳) ====================
-        const PEOPLE_COUNTERS = [
-            { num: '1位', jp: '一人', kana: 'ひとり', soramimi: '希偷哩' },
-            { num: '2位', jp: '二人', kana: 'ふたり', soramimi: '夫他哩' },
-            { num: '3位', jp: '三人', kana: 'さんにん', soramimi: '桑寧' },
-            { num: '4位', jp: '四人', kana: 'よにん', soramimi: '優寧' },
-            { num: '5位', jp: '五人', kana: 'ごにん', soramimi: '勾寧' },
-            { num: '6位', jp: '六人', kana: 'ろくにん', soramimi: '囉哭寧' },
-            { num: '7位', jp: '七人', kana: 'ななにん', soramimi: '娜娜寧' },
-            { num: '8位', jp: '八人', kana: 'はちにん', soramimi: '哈基寧' }
-        ];
-
-        const ITEM_COUNTERS = [
-            { num: '1個', jp: '一つ', kana: 'ひとつ', soramimi: '希偷茲' },
-            { num: '2個', jp: '二つ', kana: 'ふたつ', soramimi: '夫他茲' },
-            { num: '3個', jp: '三つ', kana: 'みっつ', soramimi: '咪茲' },
-            { num: '4個', jp: '四つ', kana: 'よっつ', soramimi: '優茲' },
-            { num: '5個', jp: '五つ', kana: 'いつつ', soramimi: '一茲茲' },
-            { num: '6個', jp: '六つ', kana: 'むっつ', soramimi: '木茲' },
-            { num: '7個', jp: '七つ', kana: 'ななつ', soramimi: '娜娜茲' },
-            { num: '8個', jp: '八つ', kana: 'やっつ', soramimi: '呀茲' }
-        ];
-
-        const PHRASES_DATA = {
-            '餐廳點餐': [
-                { zh: '不好意思，我要點餐', jp: 'すみません、注文お願いします', romaji: 'Sumimasen, chuumon onegaishimasu', soramimi: '蘇咪媽線，秋夢 歐內蓋伊希媽斯' },
-                { zh: '請給我中文菜單', jp: '中国語のメニューはありますか？', romaji: 'Chuugokugo no menyuu wa arimasuka?', soramimi: '秋勾哭勾 偷 咩紐 哇 阿哩媽斯咖？' },
-                { zh: '請給我這個（一個）', jp: 'これを一つください', romaji: 'Kore o hitotsu kudasai', soramimi: '口雷 歐 希偷茲 哭打賽' },
-                { zh: '請給我冰水', jp: 'お水をお願いします', romaji: 'Omizu o onegaishimasu', soramimi: '歐咪茲 歐 歐內蓋伊希媽斯' },
-                { zh: '我要結帳（分開付/一起付）', jp: 'お会計お願いします', romaji: 'Okaikei onegaishimasu', soramimi: '歐開K 歐內蓋伊希媽斯' },
-                { zh: '非常好吃，謝謝款待！', jp: 'とても美味しかったです、ごちそうさまでした', romaji: 'Totemo oishikatta desu, gochisousama deshita', soramimi: '偷貼摸 歐伊希卡打爹斯，勾起搜撒媽 爹希打' }
-            ],
-            '購物退稅': [
-                { zh: '請問這個多少錢？', jp: 'これはいくらですか？', romaji: 'Kore wa ikura desuka?', soramimi: '口雷 哇 一哭啦 爹斯咖？' },
-                { zh: '可以辦理退稅嗎？', jp: '免税できますか？', romaji: 'Menzei dekimasuka?', soramimi: '麵Z 爹Ki媽斯咖？' },
-                { zh: '可以用信用卡 / ICOCA 付款嗎？', jp: 'カードで払えますか？', romaji: 'Kaado de haraemasuka?', soramimi: '卡多 爹 哈啦A媽斯咖？' },
-                { zh: '請給我一個塑膠袋', jp: '袋を一つください', romaji: 'Fukuro o hitotsu kudasai', soramimi: '夫哭囉 歐 希偷茲 哭打賽' },
-                { zh: '有新的庫存嗎？', jp: '新しい在庫はありますか？', romaji: 'Atarashii zaiko wa arimasuka?', soramimi: '阿他啦希 賽口 哇 阿哩媽斯咖？' }
-            ],
-            '交通問路': [
-                { zh: '請問這班車有到京都/難波嗎？', jp: 'この電車は京都に行きますか？', romaji: 'Kono densha wa Kyouto ni ikimasuka?', soramimi: '口NO 電車 哇 京都 尼 一Ki媽斯咖？' },
-                { zh: '請問洗手間在哪裡？', jp: 'トイレはどこですか？', romaji: 'Toire wa doko desuka?', soramimi: '偷伊雷 哇 多口 爹斯咖？' },
-                { zh: '請載我到這間飯店（給計程車司機看）', jp: 'このホテルまでお願いします', romaji: 'Kono hoteru made onegaishimasu', soramimi: '口NO 喝貼魯 媽爹 歐內蓋伊希媽斯' },
-                { zh: '請問可以幫我們拍張照嗎？', jp: '写真を撮ってもらえますか？', romaji: 'Shashin o totte moraemasuka?', soramimi: '蝦新 歐 偷貼 摸啦A媽斯咖？' }
-            ],
-            '飯店櫃台': [
-                { zh: '我要辦理入住 (Check-in)', jp: 'チェックインをお願いします', romaji: 'Chekkuin o onegaishimasu', soramimi: 'Check-in 歐 歐內蓋伊希媽斯' },
-                { zh: '請問可以先寄放行李嗎？', jp: '荷物を預かってもらえますか？', romaji: 'Nimotsu o azukatte moraemasuka?', soramimi: '尼摸茲 歐 阿茲卡貼 摸啦A媽斯咖？' },
-                { zh: '我要辦理退房 (Check-out)', jp: 'チェックアウトをお願いします', romaji: 'Chekkuauto o onegaishimasu', soramimi: 'Check-out 歐 歐內蓋伊希媽斯' }
-            ]
-        };
-
-        // ==================== 狀態與雲端同步 (Firestore + 房間代碼) ====================
-        const CLOUDINARY_CLOUD_NAME = 'xdvgnuqx';
-        const CLOUDINARY_UPLOAD_PRESET = 'vkjdfszr';
-
+        // ==================== 全域狀態變數與輔助函式 ====================
         let tripData = JSON.parse(JSON.stringify(DEFAULT_TRIP_DATA));
         let selectedDayIndex = 0;
-        let selectedPhraseCat = '餐廳點餐';
         let selectedSouvenirStoreFilter = '全部';
+        let selectedVjwOwner = '';
         let tempSouvenirImgDataUrl = '';
         let isUploadingSouvenirImg = false;
-        let selectedVjwOwner = localStorage.getItem('keihan_my_vjw_owner') || '';
-        let db = null;
+        let isSubmittingExpense = false;
+        let pendingDuplicatePayload = null;
+        let selectedPhraseCat = '餐廳點餐';
+
+        // Firebase 狀態
         let auth = null;
+        let db = null;
         let currentUser = null;
         let unsubscribeSnapshot = null;
         let unsubscribeExpenses = null;
-        let isSubmittingExpense = false;
-        let pendingDuplicatePayload = null;
+
+        // Cloudinary 免費圖床設定
+        const CLOUDINARY_CLOUD_NAME = 'xdvgnuqx';
+        const CLOUDINARY_UPLOAD_PRESET = 'vkjdfszr';
 
         function setCloudStatus(state, text) {
             const dot = document.getElementById('cloud-status-dot');
             const label = document.getElementById('cloud-status-text');
-            if (!dot || !label) return;
-            const colors = {
-                online: 'bg-[#789461]',
-                syncing: 'bg-[#E5B25D]',
-                offline: 'bg-[#D97757]'
-            };
-            dot.className = `w-1.5 h-1.5 rounded-full ${colors[state] || colors.offline}`;
-            label.innerText = text || (state === 'online' ? '雲端已同步' : state === 'syncing' ? '同步中' : '離線/單機');
+            if (label) label.innerText = text || '';
+            if (!dot) return;
+            dot.classList.remove('bg-[#789461]', 'bg-[#E5B25D]', 'bg-[#D97757]');
+            if (state === 'online') dot.classList.add('bg-[#789461]');
+            else if (state === 'syncing') dot.classList.add('bg-[#E5B25D]');
+            else dot.classList.add('bg-[#D97757]');
         }
 
-        function renderCompanions() {
-            const companions = (tripData.companions && tripData.companions.length > 0) ? tripData.companions : ['我'];
-            const tagsEl = document.getElementById('companion-tags');
-            if (tagsEl) {
-                tagsEl.innerHTML = companions.map((name, idx) => `
-                    <span class="inline-flex items-center gap-1 bg-white border border-[#5C4938] px-2.5 py-1 rounded-full text-xs font-black">
-                        ${name}
-                        ${companions.length > 1 ? `<button type="button" onclick="removeCompanion(${idx})" class="text-[#D97757] hover:opacity-75"><i class="fa-solid fa-xmark"></i></button>` : ''}
-                    </span>
-                `).join('');
-            }
-            const payerSelect = document.getElementById('exp-payer');
-            if (payerSelect) {
-                const prev = payerSelect.value;
-                payerSelect.innerHTML = companions.map(name => `<option value="${name}">${name}</option>`).join('');
-                if (companions.includes(prev)) payerSelect.value = prev;
-            }
+        function getAllWeatherProfiles() {
+            return { ...BASE_JMA_WEATHER_PROFILES, ...(tripData.customWeather || {}) };
         }
+
+        function getWeatherSvg(icon) {
+            if (icon === 'sunny') {
+                return `<svg class="w-12 h-12" viewBox="0 0 64 64" fill="none"><circle cx="32" cy="32" r="13" fill="#E5B25D" stroke="#5C4938" stroke-width="3"/><path d="M32 8V14M32 50V56M8 32H14M50 32H56M15 15L19 19M45 45L49 49M49 15L45 19M19 45L15 49" stroke="#D97757" stroke-width="3" stroke-linecap="round"/></svg>`;
+            }
+            if (icon === 'rain') {
+                return `<svg class="w-12 h-12" viewBox="0 0 64 64" fill="none"><path d="M18 36H46C51 36 54 33 54 28C54 23 50 20 45 20C43 13 36 10 29 12C23 14 20 19 20 24C14 24 10 27 10 31C10 34 14 36 18 36Z" fill="#CBD5E1" stroke="#5C4938" stroke-width="3" stroke-linejoin="round"/><path d="M22 44L19 52M33 44L30 52M44 44L41 52" stroke="#6B9AC4" stroke-width="3" stroke-linecap="round"/></svg>`;
+            }
+            if (icon === 'cloudy') {
+                return `<svg class="w-12 h-12" viewBox="0 0 64 64" fill="none"><path d="M18 42H46C51 42 54 38 54 33C54 28 50 24 45 24C43 17 36 14 29 16C23 18 20 23 20 28C14 28 10 32 10 36C10 40 14 42 18 42Z" fill="#E2E8F0" stroke="#5C4938" stroke-width="3" stroke-linejoin="round"/></svg>`;
+            }
+            return `<svg class="w-12 h-12" viewBox="0 0 64 64" fill="none"><circle cx="24" cy="24" r="10" fill="#E5B25D" stroke="#5C4938" stroke-width="3"/><path d="M20 44H46C51 44 54 41 54 36C54 31 50 28 45 28C43 22 37 19 31 21C26 22 23 27 23 31C17 31 14 34 14 38C14 42 17 44 20 44Z" fill="#FFFFFF" stroke="#5C4938" stroke-width="3" stroke-linejoin="round"/></svg>`;
+        }
+
+        function generateOutfitAdvice(profile) {
+            const low = Number(profile.low ?? 6);
+            const high = Number(profile.high ?? 15);
+            const rainNum = parseInt(String(profile.rain || '0'), 10) || 0;
+            let advice = '';
+            if (low <= 6) advice = '早晚偏冷，建議洋蔥式穿搭：發熱衣＋針織/帽T＋防風外套或輕羽絨。';
+            else if (high >= 18) advice = '白天舒適微暖，建議薄長袖搭配輕便外套即可。';
+            else advice = '微涼舒適，建議長袖上衣搭配風衣或針織外套，早晚可加圍巾。';
+            if (rainNum >= 40 || profile.icon === 'rain') advice += ' 降雨機率偏高，記得攜帶摺疊傘與防水好走的鞋子！';
+            return advice;
+        }
+
+        // 日文人數與數量速查資料
+        const PEOPLE_COUNTERS = [
+            { num: '1位', jp: 'ひとり', soramimi: '嘻兜哩' },
+            { num: '2位', jp: 'ふたり', soramimi: '呼搭哩' },
+            { num: '3位', jp: 'さんにん', soramimi: '桑寧' },
+            { num: '4位', jp: 'よにん', soramimi: '優寧' },
+            { num: '5位', jp: 'ごにん', soramimi: '勾寧' },
+            { num: '6位', jp: 'ろくにん', soramimi: '羅庫寧' },
+            { num: '7位', jp: 'ななにん', soramimi: '娜娜寧' },
+            { num: '8位', jp: 'はちにん', soramimi: '哈奇寧' }
+        ];
+
+        const ITEM_COUNTERS = [
+            { num: '1個', jp: 'ひとつ', soramimi: '嘻兜ㄘㄨ' },
+            { num: '2個', jp: 'ふたつ', soramimi: '呼搭ㄘㄨ' },
+            { num: '3個', jp: 'みっつ', soramimi: '米ㄘㄨ' },
+            { num: '4個', jp: 'よっつ', soramimi: '優ㄘㄨ' },
+            { num: '5個', jp: 'いつつ', soramimi: '依ㄘㄨㄘㄨ' },
+            { num: '6個', jp: 'むっつ', soramimi: '木ㄘㄨ' },
+            { num: '7個', jp: 'ななつ', soramimi: '娜娜ㄘㄨ' },
+            { num: '8個', jp: 'やっつ', soramimi: '雅ㄘㄨ' }
+        ];
+
+        const PHRASES_DATA = {
+            '餐廳點餐': [
+                { zh: '請問現在可以內用嗎？', jp: '今、食べられますか？', romaji: 'Ima, taberaremasu ka?', soramimi: '依瑪，踏被拉蕾瑪絲卡？' },
+                { zh: '請給我中文菜單。', jp: '中国語のメニューをください。', romaji: 'Chuugokugo no menyuu o kudasai.', soramimi: '秋勾庫勾 諾 美紐 歐 庫搭賽' },
+                { zh: '我要這個（指著菜單）。', jp: 'これをください。', romaji: 'Kore o kudasai.', soramimi: '口蕾 歐 庫搭賽' },
+                { zh: '不好意思，我要結帳。', jp: 'お会計をお願いします。', romaji: 'Okaikei o onegaishimasu.', soramimi: '歐開K 歐 歐內該依西瑪絲' }
+            ],
+            '購物退稅': [
+                { zh: '請問多少錢？', jp: 'いくらですか？', romaji: 'Ikura desu ka?', soramimi: '依庫拉 德絲卡？' },
+                { zh: '請問可以免稅嗎？', jp: '免税はできますか？', romaji: 'Menzei wa dekimasu ka?', soramimi: '妹恩賊 哇 德ki瑪絲卡？' },
+                { zh: '可以刷卡嗎？', jp: 'カードは使えますか？', romaji: 'Kaado wa tsukaemasu ka?', soramimi: '卡豆 哇 ㄘㄨ開瑪絲卡？' },
+                { zh: '我需要購物袋。', jp: '袋をください。', romaji: 'Fukuro o kudasai.', soramimi: '呼庫羅 歐 庫搭賽' }
+            ],
+            '交通問路': [
+                { zh: '請問洗手間在哪裡？', jp: 'トイレはどこですか？', romaji: 'Toire wa doko desu ka?', soramimi: '偷依蕾 哇 都口 德絲卡？' },
+                { zh: '請問這班車有到京都嗎？', jp: 'この電車は京都に行きますか？', romaji: 'Kono densha wa Kyouto ni ikimasu ka?', soramimi: '口諾 顛蝦 哇 丘偷 尼 依ki瑪絲卡？' },
+                { zh: '請幫我拍張照可以嗎？', jp: '写真を撮ってもらえますか？', romaji: 'Shashin o totte moraemasu ka?', soramimi: '蝦心 歐 偷鐵 摸拉A瑪絲卡？' }
+            ]
+        };
 
         function renderAll() {
             renderDayTabs();
@@ -1292,6 +1292,30 @@
             renderChecklist();
             renderPhrases();
             renderCompanions();
+        }
+
+        // 渲染旅伴共用標籤與記帳付款人下拉選單
+        function renderCompanions() {
+            const companions = (tripData.companions && tripData.companions.length > 0) ? tripData.companions : ['我'];
+
+            const tagsEl = document.getElementById('companion-tags');
+            if (tagsEl) {
+                tagsEl.innerHTML = companions.map((name, idx) => `
+                    <span class="inline-flex items-center gap-1.5 bg-[#FFF8EB] border-2 border-[#5C4938] text-[#4A3B32] px-2.5 py-1 rounded-full text-xs font-black">
+                        <span>${name}</span>
+                        ${companions.length > 1 ? `<button type="button" onclick="removeCompanion(${idx})" class="text-[#D97757] hover:text-[#9E472A]" title="移除旅伴"><i class="fa-solid fa-xmark"></i></button>` : ''}
+                    </span>
+                `).join('');
+            }
+
+            const payerSelect = document.getElementById('exp-payer');
+            if (payerSelect) {
+                const currentVal = payerSelect.value;
+                payerSelect.innerHTML = companions.map(name => `<option value="${name}">${name}</option>`).join('');
+                if (companions.includes(currentVal)) {
+                    payerSelect.value = currentVal;
+                }
+            }
         }
 
         // ==================== 雲端房間設定與本地備份 ====================
@@ -1623,13 +1647,50 @@
                 `).join('');
             }
             const profile = allProfiles[locKey];
-            document.getElementById('weather-svg-box').innerHTML = getWeatherSvg(profile.icon);
-            document.getElementById('weather-temp').innerText = `${profile.high}° / ${profile.low}°C`;
-            document.getElementById('weather-desc').innerText = profile.desc || '';
-            document.getElementById('weather-rain').innerText = profile.rain || '0%';
-            document.getElementById('outfit-advice').innerText = generateOutfitAdvice(profile);
+            const cacheKey = `${locKey}_${formatTripIsoDate(day.date)}`;
+            const cachedLive = liveWeatherCache[cacheKey];
+            const displayProfile = cachedLive ? { ...profile, ...cachedLive } : profile;
+
+            document.getElementById('weather-svg-box').innerHTML = getWeatherSvg(displayProfile.icon);
+            document.getElementById('weather-temp').innerText = `${displayProfile.high}° / ${displayProfile.low}°C`;
+            document.getElementById('weather-desc').innerText = displayProfile.desc || '';
+            document.getElementById('weather-rain').innerText = displayProfile.rain || '0%';
+            document.getElementById('outfit-advice').innerText = generateOutfitAdvice(displayProfile);
+
+            const srcBadge = document.getElementById('weather-source-badge');
+            if (srcBadge) {
+                if (cachedLive) {
+                    srcBadge.innerText = '✅ JMA 即時預報';
+                    srcBadge.className = 'text-[9px] font-black px-1.5 py-0.5 rounded-full bg-[#F4F8F1] border border-[#789461]/50 text-[#789461]';
+                } else if (profile.isCustom) {
+                    srcBadge.innerText = '自訂數值';
+                    srcBadge.className = 'text-[9px] font-black px-1.5 py-0.5 rounded-full bg-[#F9F5EB] border border-[#5C4938]/30 text-[#8C7A6B]';
+                } else {
+                    srcBadge.innerText = '📅 3月參考值 (出發前16天自動更新)';
+                    srcBadge.className = 'text-[9px] font-black px-1.5 py-0.5 rounded-full bg-[#FFF8EB] border border-[#E5B25D]/60 text-[#9E472A]';
+                }
+            }
+
             const jmaLink = document.getElementById('jma-official-link');
             if (jmaLink) jmaLink.href = profile.jmaUrl || 'https://www.jma.go.jp/bosai/forecast/';
+
+            // 若非自訂地點且尚未快取，嘗試向 Open-Meteo (JMA 模型) 抓取行程當天預報
+            if (!profile.isCustom && !cachedLive) {
+                fetchLiveWeatherForDay(locKey, day.date).then((liveData) => {
+                    if (liveData && tripData.days[selectedDayIndex]?.date === day.date && tripData.days[selectedDayIndex]?.weatherLoc === locKey) {
+                        const updated = { ...profile, ...liveData };
+                        document.getElementById('weather-svg-box').innerHTML = getWeatherSvg(updated.icon);
+                        document.getElementById('weather-temp').innerText = `${updated.high}° / ${updated.low}°C`;
+                        document.getElementById('weather-desc').innerText = updated.desc || '';
+                        document.getElementById('weather-rain').innerText = updated.rain || '0%';
+                        document.getElementById('outfit-advice').innerText = generateOutfitAdvice(updated);
+                        if (srcBadge) {
+                            srcBadge.innerText = '✅ JMA 即時預報';
+                            srcBadge.className = 'text-[9px] font-black px-1.5 py-0.5 rounded-full bg-[#F4F8F1] border border-[#789461]/50 text-[#789461]';
+                        }
+                    }
+                });
+            }
 
             // 渲染行程列表
             const listEl = document.getElementById('itinerary-list');
