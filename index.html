@@ -1078,23 +1078,7 @@
                 note: '外交部旅外急難救助：+800-0885-0885',
                 vjwQrDataUrl: '',
                 vjwQrMap: {}
-            },
-            checklist: [
-                { id: 'c1', cat: '證件票券', text: '護照 (效期需滿6個月以上)', checked: true },
-                { id: 'c2', cat: '證件票券', text: 'Visit Japan Web 填寫並截圖 QR Code', checked: true },
-                { id: 'c3', cat: '證件票券', text: '日幣現金 & 海外高回饋信用卡', checked: false },
-                { id: 'c4', cat: '證件票券', text: 'HARUKA 車票 / 環球影城門票憑證', checked: false },
-                { id: 'c5', cat: '3C電子', text: '日本上網 eSIM / 漫遊開通', checked: false },
-                { id: 'c6', cat: '3C電子', text: '行動電源 (必須隨身登機，不可託運)', checked: false },
-                { id: 'c7', cat: '衣物穿搭', text: '防風外套 / 輕羽絨 (3月早晚約5~8度)', checked: false },
-                { id: 'c8', cat: '衣物穿搭', text: '好走的運動鞋 (日行兩萬步必備)', checked: false },
-                { id: 'c9', cat: '藥品日用', text: '個人常備藥、胃腸藥、休足時間', checked: false }
-            ],
-            souvenirs: [
-                { id: 's1', name: 'Sugar Butter Tree 砂糖奶油樹', store: '7-11', note: '超商限定小包裝，適合分送同事', img: '', bought: false },
-                { id: 's2', name: 'Uchi Café 炸雞君 / 甜點布丁', store: 'LAWSON', note: '去日本必吃宵夜與限定口味', img: '', bought: false },
-                { id: 's3', name: 'ROYCE 生巧克力 (原味/抹茶)', store: '關西機場免稅店', note: '記得加購保冷袋，過安檢後買', img: '', bought: false }
-            ]
+            }
         };
 
         // ==================== 日本氣象廳 (JMA) 地點資料與穿搭邏輯 ====================
@@ -1714,30 +1698,28 @@
                     <div class="sketch-card p-3.5 bg-[#FFFDF9] space-y-2">
                         <div class="flex items-start justify-between gap-2">
                             <div class="flex items-center gap-2 flex-wrap">
-                                <span class="bg-[#4A3B32] text-white text-xs font-black px-2 py-0.5 rounded-lg">${item.time}</span>
-                                <span class="${t.color} text-[10px] font-black px-2 py-0.5 rounded-full flex items-center gap-1">
-                                    <i class="fa-solid ${t.icon}"></i>${t.label}
+                                <span class="text-xs font-black text-[#D97757] bg-[#FFF8EB] border border-[#5C4938]/30 px-2 py-0.5 rounded-full">
+                                    <i class="fa-regular fa-clock mr-1"></i>${item.time || '--:--'}
                                 </span>
-                                <span class="text-[11px] font-bold text-[#8C7A6B]"><i class="fa-regular fa-clock mr-0.5"></i>${item.duration || ''}</span>
+                                <span class="text-[10px] font-black px-2 py-0.5 rounded-full ${t.color}">
+                                    <i class="fa-solid ${t.icon} mr-1"></i>${t.label}
+                                </span>
+                                ${item.duration ? `<span class="text-[10px] font-bold text-[#8C7A6B]">停留 ${item.duration}</span>` : ''}
                             </div>
                             <div class="flex items-center gap-1 flex-shrink-0">
-                                <button type="button" onclick="openEditItineraryModal(${idx})" class="w-7 h-7 rounded-lg bg-[#F9F5EB] border border-[#5C4938]/50 text-[#5C4938] text-xs flex items-center justify-center" title="編輯">
+                                <button type="button" onclick="openGoogleMap('${mapQuery}')" class="w-7 h-7 rounded-lg bg-[#6B9AC4] text-white border border-[#5C4938] text-[10px]" title="Google Map 導航">
+                                    <i class="fa-solid fa-location-dot"></i>
+                                </button>
+                                <button type="button" onclick="openEditItineraryModal(${idx})" class="w-7 h-7 rounded-lg bg-[#F9F5EB] border border-[#5C4938]/40 text-[#5C4938] text-[10px]" title="編輯">
                                     <i class="fa-solid fa-pen"></i>
                                 </button>
-                                <button type="button" onclick="deleteItineraryItem(${idx})" class="w-7 h-7 rounded-lg bg-[#FFF4F2] border border-[#D97757]/50 text-[#D97757] text-xs flex items-center justify-center" title="刪除">
+                                <button type="button" onclick="deleteItineraryItem(${idx})" class="w-7 h-7 rounded-lg bg-[#FFF4F2] border border-[#D97757]/40 text-[#D97757] text-[10px]" title="刪除">
                                     <i class="fa-solid fa-trash-can"></i>
                                 </button>
                             </div>
                         </div>
-                        <div class="flex items-start justify-between gap-2">
-                            <div class="min-w-0">
-                                <div class="text-sm font-black text-[#4A3B32]">${item.place}</div>
-                                ${item.note ? `<p class="text-[11px] font-bold text-[#8C7A6B] mt-0.5 leading-relaxed">${item.note}</p>` : ''}
-                            </div>
-                            <button type="button" onclick="openGoogleMap('${mapQuery}')" class="flex-shrink-0 bg-[#6B9AC4] text-white px-2.5 py-1 rounded-lg text-[11px] font-bold flex items-center gap-1 border border-[#5C4938]">
-                                <i class="fa-solid fa-location-dot"></i>地圖
-                            </button>
-                        </div>
+                        <div class="text-sm font-black text-[#4A3B32]">${item.place || ''}</div>
+                        ${item.note ? `<div class="text-[11px] font-bold text-[#8C7A6B] bg-[#F9F5EB] px-2.5 py-1.5 rounded-xl">📝 ${item.note}</div>` : ''}
                     </div>
                 `;
             }).join('');
@@ -1934,25 +1916,23 @@
             }
         };
 
-        // 軟刪除（status: "void"）而非直接硬刪
+        // 刪除該筆花費（直接從列表移除，並於雲端標記刪除）
         window.deleteExpenseItem = async function(idx) {
             const exp = tripData.expenses[idx];
             if (!exp) return;
-            const nextStatus = exp.status === 'void' ? 'active' : 'void';
-            exp.status = nextStatus;
-            exp.updatedAt = Date.now();
+            tripData.expenses.splice(idx, 1);
             saveLocalBackup();
             renderExpenses();
 
             if (db && currentUser && exp.id) {
                 try {
                     const expRef = doc(db, 'artifacts', appId, 'public', 'data', 'trips', roomCode, 'expenses', exp.id);
-                    await setDoc(expRef, { status: nextStatus, updatedAt: exp.updatedAt }, { merge: true });
+                    await setDoc(expRef, { status: 'void', updatedAt: Date.now() }, { merge: true });
                 } catch (err) {
-                    console.warn('軟刪除同步失敗:', err);
+                    console.warn('刪除同步失敗:', err);
                 }
             }
-            showToast(nextStatus === 'void' ? '已作廢該筆花費（不計入分帳）' : '已還原該筆花費');
+            showToast('已刪除該筆花費');
         };
 
         function renderExpenses() {
@@ -2069,30 +2049,30 @@
                 `).join('') + (transfers.length ? `<div class="pt-1.5 space-y-1">${transfers.join('')}</div>` : '<div class="text-[11px] font-bold text-[#789461] pt-1">✅ 目前帳務已平衡！</div>');
             }
 
-            // 花費明細（含軟刪除視覺標示與匯率快照）
+            // 花費明細（已刪除項目不再顯示，右側直接提供刪除垃圾桶按鈕）
             const listEl = document.getElementById('expense-list');
             if (!listEl) return;
             const modeLabelMap = { equal: '均分', exact: '指定金額', shares: '比例' };
             listEl.innerHTML = (tripData.expenses || []).map((exp, idx) => {
-                const isVoid = exp.status === 'void';
+                if (exp.status === 'void') return '';
                 const twdVal = Math.round(getExpenseTwdAmount(exp));
                 const splitTxt = (exp.splitAmong && exp.splitAmong.length > 0) ? exp.splitAmong.join('、') : '全員';
                 const modeLabel = modeLabelMap[exp.splitMode || 'equal'] || '均分';
                 return `
-                    <div class="sketch-card p-3 bg-[#FFFDF9] flex items-center justify-between gap-2 ${isVoid ? 'opacity-50' : ''}">
+                    <div class="sketch-card p-3 bg-[#FFFDF9] flex items-center justify-between gap-2">
                         <div class="min-w-0">
-                            <div class="text-[10px] font-bold text-[#8C7A6B]">${exp.date}・${catMeta[exp.category]?.label || '花費'}・${exp.payer}先付 ${isVoid ? '<span class="text-[#D97757] font-black">[已作廢]</span>' : ''}</div>
-                            <div class="text-sm font-black text-[#4A3B32] truncate ${isVoid ? 'line-through' : ''}">${exp.title}</div>
+                            <div class="text-[10px] font-bold text-[#8C7A6B]">${exp.date}・${catMeta[exp.category]?.label || '花費'}・${exp.payer}先付</div>
+                            <div class="text-sm font-black text-[#4A3B32] truncate">${exp.title}</div>
                             <div class="text-[10px] font-bold text-[#789461]">${modeLabel}：${splitTxt}</div>
                         </div>
                         <div class="flex items-center gap-1.5 flex-shrink-0">
                             <div class="text-right">
-                                <div class="text-xs font-black text-[#D97757] ${isVoid ? 'line-through' : ''}">${exp.currency === 'JPY' ? `¥${Number(exp.amount).toLocaleString()}` : `NT$${Number(exp.amount).toLocaleString()}`}</div>
+                                <div class="text-xs font-black text-[#D97757]">${exp.currency === 'JPY' ? `¥${Number(exp.amount).toLocaleString()}` : `NT$${Number(exp.amount).toLocaleString()}`}</div>
                                 ${exp.currency === 'JPY' ? `<div class="text-[10px] font-bold text-[#8C7A6B]">≈ NT$${twdVal.toLocaleString()}</div>` : ''}
                             </div>
-                            ${!isVoid ? `<button type="button" onclick="openEditExpenseModal(${idx})" class="w-7 h-7 rounded-lg bg-[#F9F5EB] border border-[#5C4938]/40 text-[#5C4938] text-xs" title="編輯"><i class="fa-solid fa-pen"></i></button>` : ''}
-                            <button type="button" onclick="deleteExpenseItem(${idx})" class="w-7 h-7 rounded-lg ${isVoid ? 'bg-[#F4F8F1] border-[#789461]/50 text-[#789461]' : 'bg-[#FFF4F2] border-[#D97757]/40 text-[#D97757]'} border text-xs" title="${isVoid ? '還原' : '作廢'}">
-                                <i class="fa-solid ${isVoid ? 'fa-rotate-left' : 'fa-ban'}"></i>
+                            <button type="button" onclick="openEditExpenseModal(${idx})" class="w-7 h-7 rounded-lg bg-[#F9F5EB] border border-[#5C4938]/40 text-[#5C4938] text-xs" title="編輯"><i class="fa-solid fa-pen"></i></button>
+                            <button type="button" onclick="deleteExpenseItem(${idx})" class="w-7 h-7 rounded-lg bg-[#FFF4F2] border border-[#D97757]/40 text-[#D97757] text-xs" title="刪除">
+                                <i class="fa-solid fa-trash-can"></i>
                             </button>
                         </div>
                     </div>
